@@ -1,17 +1,25 @@
 package com.alishan.contactmanager.exception;
 
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 
 class GlobalExceptionHandlerTest {
 
@@ -88,6 +96,17 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleNoResourceFound_returns404() throws Exception {
+        mockMvc.perform(get("/test/missing"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message")
+                        .value("Requested resource was not found."))
+                .andExpect(jsonPath("$.path")
+                        .value("/test/missing"));
+    }
+
+    @Test
     void handleUnexpected_returns500() throws Exception {
         mockMvc.perform(get("/test/unexpected"))
                 .andExpect(status().isInternalServerError())
@@ -114,6 +133,14 @@ class GlobalExceptionHandlerTest {
                 value = "/validation",
                 consumes = MediaType.APPLICATION_JSON_VALUE)
         public void validate(@Valid @RequestBody TestRequest request) {
+        }
+
+        @GetMapping("/missing")
+        public void missing() throws NoResourceFoundException {
+            throw new NoResourceFoundException(
+                    HttpMethod.GET,
+                    "/test/missing",
+                    "test/missing");
         }
 
         @GetMapping("/unexpected")
