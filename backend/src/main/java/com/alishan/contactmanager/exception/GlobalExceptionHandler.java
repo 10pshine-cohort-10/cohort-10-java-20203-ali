@@ -9,6 +9,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 import java.util.LinkedHashMap;
 import java.time.Instant;
@@ -82,6 +84,44 @@ public class GlobalExceptionHandler {
                 Map.of());
 
         return ResponseEntity.status(status).body(error);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMethodNotSupported(
+            HttpRequestMethodNotSupportedException exception,
+            HttpServletRequest request) {
+
+        HttpStatus status = HttpStatus.METHOD_NOT_ALLOWED;
+
+        ApiError error = new ApiError(
+                Instant.now(),
+                status.value(),
+                "Request method is not supported.",
+                request.getRequestURI(),
+                Map.of());
+
+        return ResponseEntity.status(status)
+                .headers(exception.getHeaders())
+                .body(error);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMediaTypeNotSupported(
+            HttpMediaTypeNotSupportedException exception,
+            HttpServletRequest request) {
+
+        HttpStatus status = HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+
+        ApiError error = new ApiError(
+                Instant.now(),
+                status.value(),
+                "Content type is not supported.",
+                request.getRequestURI(),
+                Map.of());
+
+        return ResponseEntity.status(status)
+                .headers(exception.getHeaders())
+                .body(error);
     }
 
     @ExceptionHandler(Exception.class)
