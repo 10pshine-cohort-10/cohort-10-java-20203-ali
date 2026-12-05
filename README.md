@@ -37,6 +37,43 @@ Full-stack contact manager built for the 10Pearls Shine program (Java + React).
 - HTTP 400, 404, 405, 409, 415 and 500 handling.
 - Exception logging and MockMvc tests.
 
+## Database and Test Setup
+
+Create a dedicated test database and restricted user in MySQL:
+
+```sql
+CREATE DATABASE IF NOT EXISTS contactdb_test;
+
+CREATE USER 'contact_test'@'localhost'
+IDENTIFIED BY 'YOUR_TEST_PASSWORD';
+
+GRANT ALL PRIVILEGES ON `contactdb_test`.*
+TO 'contact_test'@'localhost';
+```
+
+Replace the password placeholder with a strong, unique password.
+
+Set the application environment variables:
+
+- `DB_URL`
+- `DB_USERNAME`
+- `DB_PASSWORD`
+
+Before running tests, provision the test database and configure the following environment variables in Windows CMD:
+
+```cmd
+set "TEST_DB_USERNAME=contact_test"
+set "TEST_DB_PASSWORD=YOUR_TEST_PASSWORD"
+```
+
+Run the test suite:
+
+```cmd
+cd backend
+mvnw.cmd clean test
+```
+
+The test profile uses `create-drop` exclusively for the dedicated test database. Never reuse application database credentials for testing. Automated test runners must also provision the test database and supply the dedicated credentials before execution.
 ## Status
 
 In progress.
