@@ -15,149 +15,167 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ApiError> handleNotFound(
-            ResourceNotFoundException exception,
-            HttpServletRequest request) {
+        @ExceptionHandler(ResourceNotFoundException.class)
+        public ResponseEntity<ApiError> handleNotFound(
+                        ResourceNotFoundException exception,
+                        HttpServletRequest request) {
 
-        HttpStatus status = HttpStatus.NOT_FOUND;
-        ApiError error = new ApiError(
-                Instant.now(),
-                status.value(),
-                exception.getMessage(),
-                request.getRequestURI(),
-                Map.of());
+                HttpStatus status = HttpStatus.NOT_FOUND;
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                exception.getMessage(),
+                                request.getRequestURI(),
+                                Map.of());
 
-        return ResponseEntity.status(status).body(error);
-    }
-
-    @ExceptionHandler(DuplicateResourceException.class)
-    public ResponseEntity<ApiError> handleDuplicate(
-            DuplicateResourceException exception,
-            HttpServletRequest request) {
-
-        HttpStatus status = HttpStatus.CONFLICT;
-        ApiError error = new ApiError(
-                Instant.now(),
-                status.value(),
-                exception.getMessage(),
-                request.getRequestURI(),
-                Map.of());
-
-        return ResponseEntity.status(status).body(error);
-    }
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiError> handleValidation(
-            MethodArgumentNotValidException exception,
-            HttpServletRequest request) {
-
-        Map<String, String> fieldErrors = new LinkedHashMap<>();
-        for (var error : exception.getBindingResult().getFieldErrors()) {
-            fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
+                return ResponseEntity.status(status).body(error);
         }
 
-        HttpStatus status = HttpStatus.BAD_REQUEST;
-        ApiError error = new ApiError(
-                Instant.now(),
-                status.value(),
-                "Validation failed",
-                request.getRequestURI(),
-                fieldErrors);
+        @ExceptionHandler(DuplicateResourceException.class)
+        public ResponseEntity<ApiError> handleDuplicate(
+                        DuplicateResourceException exception,
+                        HttpServletRequest request) {
 
-        return ResponseEntity.status(status).body(error);
-    }
+                HttpStatus status = HttpStatus.CONFLICT;
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                exception.getMessage(),
+                                request.getRequestURI(),
+                                Map.of());
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiError> handleUnreadableBody(HttpServletRequest request) {
-        HttpStatus status = HttpStatus.BAD_REQUEST;
-        ApiError error = new ApiError(
-                Instant.now(),
-                status.value(),
-                "Request body is missing or invalid.",
-                request.getRequestURI(),
-                Map.of());
+                return ResponseEntity.status(status).body(error);
+        }
 
-        return ResponseEntity.status(status).body(error);
-    }
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ResponseEntity<ApiError> handleValidation(
+                        MethodArgumentNotValidException exception,
+                        HttpServletRequest request) {
 
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ApiError> handleMethodNotSupported(
-            HttpRequestMethodNotSupportedException exception,
-            HttpServletRequest request) {
+                Map<String, String> fieldErrors = new LinkedHashMap<>();
+                for (var error : exception.getBindingResult().getFieldErrors()) {
+                        fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
+                }
 
-        HttpStatus status = HttpStatus.METHOD_NOT_ALLOWED;
+                HttpStatus status = HttpStatus.BAD_REQUEST;
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                "Validation failed",
+                                request.getRequestURI(),
+                                fieldErrors);
 
-        ApiError error = new ApiError(
-                Instant.now(),
-                status.value(),
-                "Request method is not supported.",
-                request.getRequestURI(),
-                Map.of());
+                return ResponseEntity.status(status).body(error);
+        }
 
-        return ResponseEntity.status(status)
-                .headers(exception.getHeaders())
-                .body(error);
-    }
+        @ExceptionHandler(HttpMessageNotReadableException.class)
+        public ResponseEntity<ApiError> handleUnreadableBody(HttpServletRequest request) {
+                HttpStatus status = HttpStatus.BAD_REQUEST;
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                "Request body is missing or invalid.",
+                                request.getRequestURI(),
+                                Map.of());
 
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ApiError> handleNoResourceFound(
-            NoResourceFoundException exception,
-            HttpServletRequest request) {
+                return ResponseEntity.status(status).body(error);
+        }
 
-        HttpStatus status = HttpStatus.NOT_FOUND;
+        @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+        public ResponseEntity<ApiError> handleMethodNotSupported(
+                        HttpRequestMethodNotSupportedException exception,
+                        HttpServletRequest request) {
 
-        ApiError error = new ApiError(
-                Instant.now(),
-                status.value(),
-                "Requested resource was not found.",
-                request.getRequestURI(),
-                Map.of());
+                HttpStatus status = HttpStatus.METHOD_NOT_ALLOWED;
 
-        return ResponseEntity.status(status).body(error);
-    }
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                "Request method is not supported.",
+                                request.getRequestURI(),
+                                Map.of());
 
-    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<ApiError> handleMediaTypeNotSupported(
-            HttpMediaTypeNotSupportedException exception,
-            HttpServletRequest request) {
+                return ResponseEntity.status(status)
+                                .headers(exception.getHeaders())
+                                .body(error);
+        }
 
-        HttpStatus status = HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+        @ExceptionHandler(NoResourceFoundException.class)
+        public ResponseEntity<ApiError> handleNoResourceFound(
+                        NoResourceFoundException exception,
+                        HttpServletRequest request) {
 
-        ApiError error = new ApiError(
-                Instant.now(),
-                status.value(),
-                "Content type is not supported.",
-                request.getRequestURI(),
-                Map.of());
+                HttpStatus status = HttpStatus.NOT_FOUND;
 
-        return ResponseEntity.status(status)
-                .headers(exception.getHeaders())
-                .body(error);
-    }
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                "Requested resource was not found.",
+                                request.getRequestURI(),
+                                Map.of());
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiError> handleUnexpected(
-            Exception exception,
-            HttpServletRequest request) {
+                return ResponseEntity.status(status).body(error);
+        }
 
-        log.error("Unexpected error during {} request", request.getMethod(), exception);
+        @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+        public ResponseEntity<ApiError> handleMediaTypeNotSupported(
+                        HttpMediaTypeNotSupportedException exception,
+                        HttpServletRequest request) {
 
-        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
-        ApiError error = new ApiError(
-                Instant.now(),
-                status.value(),
-                "An unexpected error occurred.",
-                request.getRequestURI(),
-                Map.of());
+                HttpStatus status = HttpStatus.UNSUPPORTED_MEDIA_TYPE;
 
-        return ResponseEntity.status(status).body(error);
-    }
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                "Content type is not supported.",
+                                request.getRequestURI(),
+                                Map.of());
+
+                return ResponseEntity.status(status)
+                                .headers(exception.getHeaders())
+                                .body(error);
+        }
+
+        @ExceptionHandler(Exception.class)
+        public ResponseEntity<ApiError> handleUnexpected(
+                        Exception exception,
+                        HttpServletRequest request) {
+
+                log.error("Unexpected error during {} request", request.getMethod(), exception);
+
+                HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                "An unexpected error occurred.",
+                                request.getRequestURI(),
+                                Map.of());
+
+                return ResponseEntity.status(status).body(error);
+        }
+
+        @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+        public ResponseEntity<ApiError> handleTypeMismatch(
+                        MethodArgumentTypeMismatchException exception,
+                        HttpServletRequest request) {
+
+                HttpStatus status = HttpStatus.BAD_REQUEST;
+
+                ApiError error = new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                "Invalid request parameter.",
+                                request.getRequestURI(),
+                                Map.of(exception.getName(), "Invalid value"));
+
+                return ResponseEntity.status(status).body(error);
+        }
 }
