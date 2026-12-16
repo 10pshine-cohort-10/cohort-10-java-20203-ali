@@ -46,7 +46,7 @@ Full-stack contact manager built for the 10Pearls Shine program (Java + React).
 - Database-backed HTTP Basic authentication.
 - BCrypt password verification.
 - Cross-user access prevention.
-- CSRF protection.
+- CSRF protection and token retrieval.
 - Invalid path parameter handling.
 - Service unit tests and API integration tests.
 
@@ -54,13 +54,14 @@ Full-stack contact manager built for the 10Pearls Shine program (Java + React).
 
 | Method | Endpoint | Description | Success Status |
 |--------|----------|-------------|----------------|
+| GET | `/api/csrf` | Retrieve CSRF token | 200 |
 | POST | `/api/contacts` | Create contact | 201 |
 | GET | `/api/contacts` | List owned contacts | 200 |
 | GET | `/api/contacts/{id}` | Retrieve contact | 200 |
 | PUT | `/api/contacts/{id}` | Update contact | 200 |
 | DELETE | `/api/contacts/{id}` | Delete contact | 204 |
 
-All contact endpoints require authentication.
+All API endpoints require authentication.
 
 Contacts are scoped to the authenticated user. Access to another user's contact returns HTTP 404.
 
@@ -101,14 +102,21 @@ PUT requests replace the contact's email and phone collections.
 ## Authentication and Security
 
 - HTTP Basic authentication is currently used.
-- Authentication uses registered user email addresses.
+- Authentication uses existing user email addresses.
 - Passwords are verified using BCrypt.
 - Contact ownership is resolved from the authenticated identity.
 - CSRF protection remains enabled for state-changing requests.
-- Integration tests supply valid CSRF tokens using Spring Security Test.
-- Client-facing CSRF token retrieval and JWT authentication are pending.
+- JWT authentication is pending.
 - User registration is not yet implemented.
 - HTTPS is required when deploying HTTP Basic authentication outside local development.
+
+### CSRF Token
+
+Get a CSRF token from `/api/csrf` using Basic authentication. For POST, PUT and DELETE requests, send the token in the `X-CSRF-TOKEN` header along with the same `JSESSIONID` cookie.
+
+Basic authentication is required on every request. The session is only used for CSRF protection.
+
+Missing or invalid tokens return HTTP 403. Retrieve a new token if the session expires.
 
 ## Database Setup
 
@@ -181,17 +189,10 @@ Environment variables configured using `set` apply only to the current CMD sessi
 | Repository tests | 3 |
 | Global exception handling | 8 |
 | Contact service unit tests | 10 |
-| Contact API integration tests | 14 |
-| Total | 38 |
+| Contact API integration tests | 16 |
+| Total | 40 |
 
-Latest local test execution:
-
-- Tests passed: 38
-- Failures: 0
-- Errors: 0
-- Skipped: 0
-
-Integration tests cover CRUD operations, authentication, contact ownership, request validation and CSRF protection.
+Integration tests cover CRUD operations, authentication, contact ownership, request validation, CSRF token retrieval and protected write operations.
 
 ## Status
 

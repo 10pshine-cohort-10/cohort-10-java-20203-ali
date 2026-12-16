@@ -4,6 +4,7 @@ import com.alishan.contactmanager.entity.Contact;
 import com.alishan.contactmanager.entity.User;
 import com.alishan.contactmanager.repository.ContactRepository;
 import com.alishan.contactmanager.repository.UserRepository;
+import com.jayway.jsonpath.JsonPath;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -272,5 +274,82 @@ class ContactControllerIntegrationTest {
         mockMvc.perform(get("/api/contacts/{id}", Long.MAX_VALUE)
                         .with(httpBasic(OWNER_EMAIL, PASSWORD)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getCsrfToken_withoutAuthentication_returns401() throws Exception {
+
+        mockMvc.perform(get("/api/csrf"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void retrievedCsrfToken_allowsContactWritesOnlyWithOriginalSession()
+            throws Exception {
+
+        var result = mockMvc.perform(get("/api/csrf")
+                        .with(httpBasic(OWNER_EMAIL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.headerName")
+                        .value("X-CSRF-TOKEN"))
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andReturn();
+
+        var session = (MockHttpSession) result.getRequest()
+                .getSession(false);
+
+        assertNotNull(session);
+
+        mockMvc.perform(get("/api/csrf").session(session))
+                .andExpect(status().isUnauthorized());
+
+        var csrf = JsonPath.parse(
+                result.getResponse().getContentAsString());
+
+        String headerName = csrf.read("$.headerName");
+        String token = csrf.read("$.token");
+
+        // Reject a token without its original session.
+        mockMvc.perform(post("/api/contacts")
+                        .with(httpBasic(OWNER_EMAIL, PASSWORD))
+                        .header(headerName, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isForbidden());
+
+        // Create a contact.
+        String location = mockMvc.perform(post("/api/contacts")
+                        .with(httpBasic(OWNER_EMAIL, PASSWORD))
+                        .session(session)
+                        .header(headerName, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+
+        assertNotNull(location);
+
+        // Update using the same token.
+        mockMvc.perform(put(location)
+                        .with(httpBasic(OWNER_EMAIL, PASSWORD))
+                        .session(session)
+                        .header(headerName, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST.replace(
+                                "Developer", "Engineer")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Engineer"));
+
+        // Delete using the same token.
+        mockMvc.perform(delete(location)
+                        .with(httpBasic(OWNER_EMAIL, PASSWORD))
+                        .session(session)
+                        .header(headerName, token))
+                .andExpect(status().isNoContent());
+
+        contactRepository.flush();
+
+        assertEquals(1,
+                contactRepository.findAllByUser_Id(owner.getId()).size());
     }
 }

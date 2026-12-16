@@ -155,9 +155,6 @@ class ContactServiceImplTest {
         when(contactRepository.findByIdAndUser_Id(10L, 1L))
                 .thenReturn(Optional.of(contact));
 
-        when(contactRepository.saveAndFlush(contact))
-                .thenReturn(contact);
-
         var response = contactService.updateContact(
                 1L, 10L, updatedRequest);
 
@@ -167,7 +164,7 @@ class ContactServiceImplTest {
         assertTrue(response.emails().isEmpty());
         assertTrue(response.phones().isEmpty());
 
-        verify(contactRepository).saveAndFlush(contact);
+        verify(contactRepository).flush();
     }
 
     @Test
@@ -178,8 +175,7 @@ class ContactServiceImplTest {
         assertThrows(ResourceNotFoundException.class,
                 () -> contactService.updateContact(2L, 10L, request));
 
-        verify(contactRepository, never())
-                .saveAndFlush(any(Contact.class));
+        verify(contactRepository, never()).flush();
     }
 
     @Test
