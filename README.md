@@ -48,7 +48,10 @@ Full-stack contact manager built for the 10Pearls Shine program (Java + React).
 - Cross-user access prevention.
 - CSRF protection and token retrieval.
 - Invalid path parameter handling.
-- Service unit tests and API integration tests.
+- Pessimistic locking for concurrent contact updates and deletions.
+- Localhost-only default server configuration.
+- HTTPS-enabled production profile.
+- Service unit tests, API integration tests and database concurrency testing.
 
 ## REST API Endpoints
 
@@ -66,6 +69,8 @@ All API endpoints require authentication.
 Contacts are scoped to the authenticated user. Access to another user's contact returns HTTP 404.
 
 PUT requests replace the contact's email and phone collections.
+
+Pessimistic write locking serializes competing contact updates and deletions to prevent inconsistent collection replacements.
 
 ## Example Request
 
@@ -108,7 +113,8 @@ PUT requests replace the contact's email and phone collections.
 - CSRF protection remains enabled for state-changing requests.
 - JWT authentication is pending.
 - User registration is not yet implemented.
-- HTTPS is required when deploying HTTP Basic authentication outside local development.
+- The default server binds to `127.0.0.1` for local development.
+- The production profile enables HTTPS on port 8443.
 
 ### CSRF Token
 
@@ -117,6 +123,34 @@ Get a CSRF token from `/api/csrf` using Basic authentication. For POST, PUT and 
 Basic authentication is required on every request. The session is only used for CSRF protection.
 
 Missing or invalid tokens return HTTP 403. Retrieve a new token if the session expires.
+
+### Production HTTPS Configuration
+
+Non-local deployments must use the production profile with a valid, trusted TLS certificate. Do not expose the local development HTTP listener through a plaintext proxy.
+
+Configure the SSL environment variables in Windows CMD:
+
+```cmd
+set "SSL_KEY_STORE=C:\path\to\certificate.p12"
+set "SSL_KEY_STORE_PASSWORD=YOUR_KEYSTORE_PASSWORD"
+```
+
+After configuring the application database environment variables, start the backend from the project root:
+
+```cmd
+cd backend
+mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=prod
+```
+
+The production profile uses HTTPS on port 8443 and does not configure an additional HTTP listener.
+
+Local runtime verification confirmed:
+
+- Unauthenticated HTTPS requests return HTTP 401.
+- Plaintext HTTP requests on port 8443 are rejected.
+- No HTTP listener is available on port 8080.
+
+Self-signed certificates are intended only for local testing. Never commit private keys, keystores or SSL passwords to version control.
 
 ## Database Setup
 
@@ -190,9 +224,12 @@ Environment variables configured using `set` apply only to the current CMD sessi
 | Global exception handling | 8 |
 | Contact service unit tests | 10 |
 | Contact API integration tests | 16 |
-| Total | 40 |
+| Contact concurrency integration test | 1 |
+| Total | 41 |
 
 Integration tests cover CRUD operations, authentication, contact ownership, request validation, CSRF token retrieval and protected write operations.
+
+The database concurrency test verifies that competing contact updates do not produce mixed email and phone collections.
 
 ## Status
 

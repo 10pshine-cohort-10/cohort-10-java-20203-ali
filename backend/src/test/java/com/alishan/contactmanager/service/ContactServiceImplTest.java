@@ -131,6 +131,8 @@ class ContactServiceImplTest {
 
         assertEquals(10L, response.id());
         assertEquals("Ali", response.firstName());
+
+        verify(contactRepository).findByIdAndUser_Id(10L, 1L);
     }
 
     @Test
@@ -152,7 +154,7 @@ class ContactServiceImplTest {
                 List.of()
         );
 
-        when(contactRepository.findByIdAndUser_Id(10L, 1L))
+        when(contactRepository.findForUpdateByIdAndUser_Id(10L, 1L))
                 .thenReturn(Optional.of(contact));
 
         var response = contactService.updateContact(
@@ -164,12 +166,15 @@ class ContactServiceImplTest {
         assertTrue(response.emails().isEmpty());
         assertTrue(response.phones().isEmpty());
 
+        verify(contactRepository)
+                .findForUpdateByIdAndUser_Id(10L, 1L);
+
         verify(contactRepository).flush();
     }
 
     @Test
     void updateContact_wrongOwner_throwsException() {
-        when(contactRepository.findByIdAndUser_Id(10L, 2L))
+        when(contactRepository.findForUpdateByIdAndUser_Id(10L, 2L))
                 .thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class,
@@ -180,17 +185,20 @@ class ContactServiceImplTest {
 
     @Test
     void deleteContact_deletesOwnedContact() {
-        when(contactRepository.findByIdAndUser_Id(10L, 1L))
+        when(contactRepository.findForUpdateByIdAndUser_Id(10L, 1L))
                 .thenReturn(Optional.of(contact));
 
         contactService.deleteContact(1L, 10L);
+
+        verify(contactRepository)
+                .findForUpdateByIdAndUser_Id(10L, 1L);
 
         verify(contactRepository).delete(contact);
     }
 
     @Test
     void deleteContact_wrongOwner_throwsException() {
-        when(contactRepository.findByIdAndUser_Id(10L, 2L))
+        when(contactRepository.findForUpdateByIdAndUser_Id(10L, 2L))
                 .thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class,
