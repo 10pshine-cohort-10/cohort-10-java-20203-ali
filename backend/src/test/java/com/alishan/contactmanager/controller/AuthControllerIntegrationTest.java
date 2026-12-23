@@ -1,6 +1,8 @@
 package com.alishan.contactmanager.controller;
 
+import com.alishan.contactmanager.entity.Contact;
 import com.alishan.contactmanager.entity.User;
+import com.alishan.contactmanager.repository.ContactRepository;
 import com.alishan.contactmanager.repository.UserRepository;
 import com.alishan.contactmanager.security.JwtService;
 import com.jayway.jsonpath.JsonPath;
@@ -41,6 +43,9 @@ class AuthControllerIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private ContactRepository contactRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -48,6 +53,9 @@ class AuthControllerIntegrationTest {
 
     @Autowired
     private JwtEncoder jwtEncoder;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
 
     private static final AtomicInteger IP_SEQUENCE =
             new AtomicInteger();
@@ -436,5 +444,133 @@ class AuthControllerIntegrationTest {
         registerUser();
 
         assertTrue(userRepository.existsByEmail(EMAIL));
+    }
+
+    private User saveLegacyUser(String email, String phone) {
+
+        User user = new User();
+        user.setFirstName("Legacy");
+        user.setLastName("Owner");
+        user.setEmail(email);
+        user.setPhone(phone);
+        user.setPasswordHash(passwordEncoder.encode(PASSWORD));
+
+        return userRepository.saveAndFlush(user);
+    }
+
+    private String loginAndGetToken(String email) throws Exception {
+
+        var result = mockMvc.perform(authPost(
+                        "/api/auth/login",
+                        LOGIN_REQUEST.replace(EMAIL, email)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andReturn();
+
+        return JsonPath.read(
+                result.getResponse().getContentAsString(),
+                "$.accessToken");
+    }
+
+    @Test
+    void legacyMixedCaseAccountRetainsContactOwnership()
+            throws Exception {
+
+        String storedEmail = "Owner@Example.com";
+        User owner = saveLegacyUser(storedEmail, null);
+
+        Contact contact = new Contact();
+        contact.setUser(owner);
+        contact.setFirstName("Existing");
+        contact.setLastName("Contact");
+        contact = contactRepository.saveAndFlush(contact);
+
+        String token = loginAndGetToken("owner@example.com");
+
+        assertEquals(storedEmail, jwtDecoder.decode(token).getSubject());
+
+        mockMvc.perform(get("/api/contacts/" + contact.getId())
+                        .header(HttpHeaders.AUTHORIZATION,
+                                "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstName").value("Existing"))
+                .andExpect(jsonPath("$.lastName").value("Contact"));
+
+        assertEquals(owner.getId(),
+                userRepository.findByEmail(storedEmail)
+                        .orElseThrow().getId());
+    }
+
+    @Test
+    void legacyEmailSyntaxCanStillAuthenticate() throws Exception {
+
+        String legacyEmail = "legacy-owner";
+        saveLegacyUser(legacyEmail, null);
+
+        String token = loginAndGetToken(legacyEmail);
+
+        assertEquals(legacyEmail, jwtDecoder.decode(token).getSubject());
+
+        mockMvc.perform(get("/api/contacts")
+                        .header(HttpHeaders.AUTHORIZATION,
+                                "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void legacyMixedCaseEmailCannotBeRegisteredAgain()
+            throws Exception {
+
+        saveLegacyUser("AUTH@EXAMPLE.COM", null);
+
+        mockMvc.perform(authPost(
+                        "/api/auth/register", REGISTER_REQUEST))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void registrationWithoutPlusStoresCanonicalPhone()
+            throws Exception {
+
+        mockMvc.perform(authPost(
+                        "/api/auth/register",
+                        REGISTER_REQUEST.replace(
+                                "+923001234567", "923001234567")))
+                .andExpect(status().isCreated());
+
+        User user = userRepository.findByEmail(EMAIL).orElseThrow();
+
+        assertEquals("+923001234567", user.getPhone());
+
+        mockMvc.perform(authPost(
+                        "/api/auth/register",
+                        REGISTER_REQUEST.replace(
+                                EMAIL, "another@example.com")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void canonicalPhoneRejectsRegistrationWithoutPlus()
+            throws Exception {
+
+        registerUser();
+
+        mockMvc.perform(authPost(
+                        "/api/auth/register",
+                        REGISTER_REQUEST
+                                .replace(EMAIL, "another@example.com")
+                                .replace("+923001234567", "923001234567")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void legacyPhoneWithoutPlusRejectsCanonicalDuplicate()
+            throws Exception {
+
+        saveLegacyUser("legacy@example.com", "923001234567");
+
+        mockMvc.perform(authPost(
+                        "/api/auth/register", REGISTER_REQUEST))
+                .andExpect(status().isConflict());
     }
 }

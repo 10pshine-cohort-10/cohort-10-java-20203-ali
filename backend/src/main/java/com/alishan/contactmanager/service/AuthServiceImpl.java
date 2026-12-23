@@ -47,14 +47,17 @@ public class AuthServiceImpl implements AuthService {
         validatePasswordLength(request.password());
 
         String email = normalizeEmail(request.email());
-        String phone = request.phone();
+        String phone = normalizePhone(request.phone());
 
-        if (userRepository.existsByEmail(email)) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new DuplicateResourceException(
                     "Account already exists");
         }
 
-        if (phone != null && userRepository.existsByPhone(phone)) {
+        if (phone != null
+                && (userRepository.existsByPhone(phone)
+                || userRepository.existsByPhone(phone.substring(1)))) {
+
             throw new DuplicateResourceException(
                     "Account already exists");
         }
@@ -81,17 +84,26 @@ public class AuthServiceImpl implements AuthService {
 
         validatePasswordLength(request.password());
 
-        String email = normalizeEmail(request.email());
-
         var authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        email, request.password()));
+                        request.email(), request.password()));
 
         return jwtService.generateToken(authentication.getName());
     }
 
     private String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizePhone(String phone) {
+
+        if (phone == null) {
+            return null;
+        }
+
+        return phone.startsWith("+")
+                ? phone
+                : "+" + phone;
     }
 
     private void validatePasswordLength(String password) {

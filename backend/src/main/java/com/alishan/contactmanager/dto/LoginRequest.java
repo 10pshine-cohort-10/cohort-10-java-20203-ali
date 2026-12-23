@@ -1,12 +1,12 @@
 package com.alishan.contactmanager.dto;
 
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public record LoginRequest(
 
         @NotBlank
-        @Email
-        @Size(max = 254)
+        @Size(max = 255)
         String email,
 
         @NotBlank

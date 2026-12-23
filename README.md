@@ -189,6 +189,8 @@ POST `/api/contacts`
 - Successful login responses use `Cache-Control: no-store`.
 - The default server binds to `127.0.0.1` for local development.
 - The production profile enables HTTPS on port 8443.
+- Case-insensitive email authentication preserves existing account identity.
+- Phone numbers are normalized with a leading plus sign to prevent format-based duplicates.
 
 ### Authentication Rate Limiting
 
@@ -340,13 +342,13 @@ Environment variables configured using `set` apply only to the current CMD sessi
 | Contact service unit tests | 10 |
 | Contact API integration tests | 16 |
 | Contact concurrency integration test | 1 |
-| Authentication integration tests | 19 |
+| Authentication integration tests | 25 |
 | Rate-limiter reliability tests | 7 |
-| **Total** | **67** |
+| **Total** | **73** |
 
 Latest full regression result:
 
-- Tests run: 67
+- Tests run: 73
 - Failures: 0
 - Errors: 0
 - Skipped: 0
