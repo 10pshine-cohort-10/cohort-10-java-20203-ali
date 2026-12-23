@@ -1,6 +1,8 @@
 package com.alishan.contactmanager.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,9 +26,11 @@ public class Contact {
 
     private String title;
 
+    @BatchSize(size = 100)
     @OneToMany(mappedBy = "contact", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ContactEmail> emails = new ArrayList<>();
 
+    @BatchSize(size = 100)
     @OneToMany(mappedBy = "contact", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ContactPhone> phones = new ArrayList<>();
 

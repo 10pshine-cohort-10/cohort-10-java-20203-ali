@@ -16,12 +16,18 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,6 +71,7 @@ class ContactServiceImplTest {
 
     @Test
     void createContact_returnsCreatedContact() {
+
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
 
@@ -92,6 +99,7 @@ class ContactServiceImplTest {
 
     @Test
     void createContact_userNotFound_throwsException() {
+
         when(userRepository.findById(99L))
                 .thenReturn(Optional.empty());
 
@@ -102,28 +110,187 @@ class ContactServiceImplTest {
     }
 
     @Test
-    void getAllContacts_returnsOwnedContacts() {
-        when(contactRepository.findAllByUser_Id(1L))
-                .thenReturn(List.of(contact));
+    void searchContacts_blankSearch_returnsOwnedPage() {
 
-        var response = contactService.getAllContacts(1L);
+        Pageable pageable = PageRequest.of(
+                0, 20,
+                Sort.by("firstName").and(Sort.by("id")));
 
-        assertEquals(1, response.size());
-        assertEquals(10L, response.get(0).id());
+        when(contactRepository.findAllByUser_Id(1L, pageable))
+                .thenReturn(new PageImpl<>(
+                        List.of(contact), pageable, 1));
 
-        verify(contactRepository).findAllByUser_Id(1L);
+        var response = contactService.searchContacts(
+                1L, "", 0, 20, "firstName", "asc");
+
+        assertEquals(1, response.content().size());
+        assertEquals(10L, response.content().get(0).id());
+        assertEquals(1L, response.totalElements());
+        assertEquals(1, response.totalPages());
+        assertEquals(0, response.page());
+        assertEquals(20, response.size());
+        assertTrue(response.first());
+        assertTrue(response.last());
+
+        verify(contactRepository)
+                .findAllByUser_Id(1L, pageable);
     }
 
     @Test
-    void getAllContacts_noContacts_returnsEmptyList() {
-        when(contactRepository.findAllByUser_Id(1L))
-                .thenReturn(List.of());
+    void searchContacts_noContacts_returnsEmptyPage() {
 
-        assertTrue(contactService.getAllContacts(1L).isEmpty());
+        when(contactRepository.findAllByUser_Id(
+                eq(1L), any(Pageable.class)))
+                .thenAnswer(invocation ->
+                        Page.empty(invocation.getArgument(1, Pageable.class)));
+
+        var response = contactService.searchContacts(
+                1L, "", 0, 20, "firstName", "asc");
+
+        assertTrue(response.content().isEmpty());
+        assertEquals(0L, response.totalElements());
+        assertEquals(0, response.totalPages());
+    }
+
+    @Test
+    void searchContacts_normalizesSearch() {
+
+        when(contactRepository.searchContacts(
+                eq(1L), eq("%ali%"), any(Pageable.class)))
+                .thenAnswer(invocation ->
+                        new PageImpl<>(
+                                List.of(contact),
+                                invocation.getArgument(2, Pageable.class),
+                                1));
+
+        var response = contactService.searchContacts(
+                1L, "  ALI  ", 0, 20, "firstName", "asc");
+
+        assertEquals(1, response.content().size());
+
+        verify(contactRepository).searchContacts(
+                eq(1L), eq("%ali%"), any(Pageable.class));
+    }
+
+    @Test
+    void searchContacts_escapesWildcards() {
+
+        when(contactRepository.searchContacts(
+                eq(1L), eq("%!%!_!!%"), any(Pageable.class)))
+                .thenAnswer(invocation ->
+                        Page.empty(invocation.getArgument(2, Pageable.class)));
+
+        contactService.searchContacts(
+                1L, "%_!", 0, 20, "firstName", "asc");
+
+        verify(contactRepository).searchContacts(
+                eq(1L), eq("%!%!_!!%"), any(Pageable.class));
+    }
+
+    @Test
+    void searchContacts_descendingSort_isDeterministic() {
+
+        Pageable pageable = PageRequest.of(
+                1, 10,
+                Sort.by(Sort.Direction.DESC, "lastName")
+                        .and(Sort.by(Sort.Direction.ASC, "id")));
+
+        when(contactRepository.findAllByUser_Id(1L, pageable))
+                .thenReturn(Page.empty(pageable));
+
+        contactService.searchContacts(
+                1L, "", 1, 10, "lastName", "desc");
+
+        verify(contactRepository)
+                .findAllByUser_Id(1L, pageable);
+    }
+
+    @Test
+    void searchContacts_negativePage_returns400() {
+
+        var exception = assertThrows(
+                ResponseStatusException.class,
+                () -> contactService.searchContacts(
+                        1L, "", -1, 20, "firstName", "asc"));
+
+        assertEquals(400, exception.getStatusCode().value());
+
+        verifyNoInteractions(contactRepository);
+    }
+
+    @Test
+    void searchContacts_invalidPageSize_returns400() {
+
+        for (int size : new int[]{0, -1, 101}) {
+
+            var exception = assertThrows(
+                    ResponseStatusException.class,
+                    () -> contactService.searchContacts(
+                            1L, "", 0, size, "firstName", "asc"));
+
+            assertEquals(400, exception.getStatusCode().value());
+        }
+
+        verifyNoInteractions(contactRepository);
+    }
+
+    @Test
+    void searchContacts_excessiveOffset_returns400() {
+
+        var exception = assertThrows(
+                ResponseStatusException.class,
+                () -> contactService.searchContacts(
+                        1L, "", Integer.MAX_VALUE,
+                        100, "firstName", "asc"));
+
+        assertEquals(400, exception.getStatusCode().value());
+
+        verifyNoInteractions(contactRepository);
+    }
+
+    @Test
+    void searchContacts_oversizedSearch_returns400() {
+
+        var exception = assertThrows(
+                ResponseStatusException.class,
+                () -> contactService.searchContacts(
+                        1L, "a".repeat(101),
+                        0, 20, "firstName", "asc"));
+
+        assertEquals(400, exception.getStatusCode().value());
+
+        verifyNoInteractions(contactRepository);
+    }
+
+    @Test
+    void searchContacts_invalidSortField_returns400() {
+
+        var exception = assertThrows(
+                ResponseStatusException.class,
+                () -> contactService.searchContacts(
+                        1L, "", 0, 20, "user.passwordHash", "asc"));
+
+        assertEquals(400, exception.getStatusCode().value());
+
+        verifyNoInteractions(contactRepository);
+    }
+
+    @Test
+    void searchContacts_invalidDirection_returns400() {
+
+        var exception = assertThrows(
+                ResponseStatusException.class,
+                () -> contactService.searchContacts(
+                        1L, "", 0, 20, "firstName", "invalid"));
+
+        assertEquals(400, exception.getStatusCode().value());
+
+        verifyNoInteractions(contactRepository);
     }
 
     @Test
     void getContactById_returnsOwnedContact() {
+
         when(contactRepository.findByIdAndUser_Id(10L, 1L))
                 .thenReturn(Optional.of(contact));
 
@@ -137,6 +304,7 @@ class ContactServiceImplTest {
 
     @Test
     void getContactById_wrongOwner_throwsException() {
+
         when(contactRepository.findByIdAndUser_Id(10L, 2L))
                 .thenReturn(Optional.empty());
 
@@ -146,6 +314,7 @@ class ContactServiceImplTest {
 
     @Test
     void updateContact_returnsUpdatedContact() {
+
         ContactRequest updatedRequest = new ContactRequest(
                 "Ahmed",
                 "Khan",
@@ -174,6 +343,7 @@ class ContactServiceImplTest {
 
     @Test
     void updateContact_wrongOwner_throwsException() {
+
         when(contactRepository.findForUpdateByIdAndUser_Id(10L, 2L))
                 .thenReturn(Optional.empty());
 
@@ -185,6 +355,7 @@ class ContactServiceImplTest {
 
     @Test
     void deleteContact_deletesOwnedContact() {
+
         when(contactRepository.findForUpdateByIdAndUser_Id(10L, 1L))
                 .thenReturn(Optional.of(contact));
 
@@ -198,6 +369,7 @@ class ContactServiceImplTest {
 
     @Test
     void deleteContact_wrongOwner_throwsException() {
+
         when(contactRepository.findForUpdateByIdAndUser_Id(10L, 2L))
                 .thenReturn(Optional.empty());
 

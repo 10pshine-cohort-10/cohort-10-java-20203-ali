@@ -71,6 +71,14 @@ Full-stack contact manager built for the 10Pearls Shine program (Java + React).
 - Generic invalid credential responses.
 - Authentication integration and rate-limiter reliability tests.
 
+### PR #7 - Contact Search, Pagination and Sorting
+
+- User-scoped search by first name, last name, full name, email and phone.
+- Bounded pagination with deterministic sorting and page metadata.
+- Literal wildcard escaping and validated query parameters.
+- Batch fetching of email and phone collections to reduce N+1 queries.
+- Search, pagination, sorting and ownership integration tests against MySQL.
+
 ## REST API Endpoints
 
 | Method | Endpoint | Authentication | Success Status |
@@ -88,6 +96,42 @@ Contacts are scoped to the authenticated user. Access to another user's contact 
 PUT requests replace the contact's email and phone collections.
 
 Pessimistic write locking serializes competing contact updates and deletions to prevent inconsistent collection replacements.
+
+## Contact Search and Pagination
+
+GET `/api/contacts` accepts the following optional query parameters:
+
+| Parameter | Default | Allowed values |
+|-----------|---------|----------------|
+| `search` | Empty | Up to 100 characters |
+| `page` | `0` | Non-negative integer (zero-based) |
+| `size` | `20` | 1–100 |
+| `sortBy` | `firstName` | `id`, `firstName`, `lastName`, `title` |
+| `direction` | `asc` | `asc`, `desc` (case-insensitive) |
+
+Example: `GET /api/contacts?search=ali&page=0&size=20&sortBy=firstName&direction=asc`
+
+Search trims surrounding whitespace and matches substrings of first name, last name, full name, email or phone. Name and email matching is case-insensitive. The characters `%`, `_` and `!` are treated literally. Blank search lists owned contacts. Sorting uses database collation; non-ID sort fields use ascending ID as a tie-breaker. Invalid parameters or offsets above 2,147,483,647 return HTTP 400.
+
+**Breaking response change:** The list endpoint now returns a page object instead of a bare JSON array, including when no query parameters are supplied.
+
+Example response for no matching contacts:
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 20,
+  "totalElements": 0,
+  "totalPages": 0,
+  "first": true,
+  "last": true
+}
+```
+
+`content` contains the existing contact response objects. Pages beyond the available results return HTTP 200 with empty content and pagination metadata. Search results and counts are restricted to the authenticated user. Multiple matching fields or child records do not duplicate contacts.
+
+Email and phone collections use Hibernate batch fetching with a batch size of 100. A local SQL check for a 20-contact page after clearing the persistence context showed five SELECT statements (user lookup, contact page, count, email batch and phone batch). This is a query-count check, not a latency benchmark. Substring searches and large offsets may become expensive as data grows.
 
 ## User Registration
 
@@ -348,23 +392,26 @@ Environment variables configured using `set` apply only to the current CMD sessi
 | Entity tests | 2 |
 | Repository tests | 3 |
 | Global exception handling | 8 |
-| Contact service unit tests | 10 |
+| Contact service unit tests | 19 |
 | Contact API integration tests | 16 |
+| Contact search integration tests | 22 |
 | Contact concurrency integration test | 1 |
 | Authentication integration tests | 25 |
 | Rate-limiter reliability tests | 7 |
 | User details service unit tests | 5 |
-| **Total** | **78** |
+| **Total** | **109** |
 
-Latest full regression result:
+Latest full regression result (December 24, 2026, before the final test-fixture adjustment):
 
-- Tests run: 73
+- Tests run: 109
 - Failures: 0
 - Errors: 0
 - Skipped: 0
 - Build: SUCCESS
 
 Integration tests cover CRUD operations, authentication, contact ownership, request validation, JWT validation and protected write operations.
+
+Search integration tests cover name, email and phone matching, literal wildcards, pagination metadata, sorting, ownership isolation and invalid parameters. The adjusted batch-fetch test also passed separately.
 
 Rate-limiter tests cover concurrent requests, expiration, independent limits and forwarded header handling.
 
@@ -387,7 +434,6 @@ In progress.
 
 ### Planned Work
 
-- Contact searching and bounded pagination.
 - React frontend integration.
 - Additional testing and code quality improvements.
 - SonarQube integration.

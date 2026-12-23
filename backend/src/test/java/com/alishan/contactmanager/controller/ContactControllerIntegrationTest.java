@@ -131,7 +131,7 @@ class ContactControllerIntegrationTest {
                         .value("+923001234567"));
 
         assertEquals(2,
-                contactRepository.findAllByUser_Id(owner.getId()).size());
+                contactRepository.countByUser_Id(owner.getId()));
     }
 
     @Test
@@ -142,8 +142,8 @@ class ContactControllerIntegrationTest {
         mockMvc.perform(get("/api/contacts")
                         .header(HttpHeaders.AUTHORIZATION, ownerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(contact.getId()));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(contact.getId()));
     }
 
     @Test
@@ -271,7 +271,7 @@ class ContactControllerIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         assertEquals(1,
-                contactRepository.findAllByUser_Id(owner.getId()).size());
+                contactRepository.countByUser_Id(owner.getId()));
     }
 
     @Test
@@ -324,6 +324,6 @@ class ContactControllerIntegrationTest {
         contactRepository.flush();
 
         assertEquals(1,
-                contactRepository.findAllByUser_Id(owner.getId()).size());
+                contactRepository.countByUser_Id(owner.getId()));
     }
 }
