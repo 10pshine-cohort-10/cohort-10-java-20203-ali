@@ -110,8 +110,9 @@ POST `/api/auth/register`
 - Phone number is optional.
 - Passwords must contain at least 8 characters and must not exceed 72 UTF-8 bytes.
 - Duplicate email addresses or phone numbers return HTTP 409.
-- Email addresses are normalized before registration and login.
-- Passwords are stored as BCrypt hashes.
+- Email addresses are normalized before registration.
+- Login prioritizes the original email lookup, with a case-insensitive fallback.
+- Ambiguous email matches are rejected to protect account identity.
 
 ## User Login
 
@@ -191,6 +192,14 @@ POST `/api/contacts`
 - The production profile enables HTTPS on port 8443.
 - Case-insensitive email authentication preserves existing account identity.
 - Phone numbers are normalized with a leading plus sign to prevent format-based duplicates.
+
+### Known Security Limitations
+
+- Email and phone ownership verification is not implemented.
+- HTTP 409 duplicate responses may reveal account existence.
+- Rate limiting reduces abuse but does not eliminate these risks.
+- Before deployment, audit existing email case collisions and resolve them while preserving user IDs and contact ownership.
+- Email verification and secure account recovery are planned security enhancements.
 
 ### Authentication Rate Limiting
 
@@ -344,7 +353,8 @@ Environment variables configured using `set` apply only to the current CMD sessi
 | Contact concurrency integration test | 1 |
 | Authentication integration tests | 25 |
 | Rate-limiter reliability tests | 7 |
-| **Total** | **73** |
+| User details service unit tests | 5 |
+| **Total** | **78** |
 
 Latest full regression result:
 
