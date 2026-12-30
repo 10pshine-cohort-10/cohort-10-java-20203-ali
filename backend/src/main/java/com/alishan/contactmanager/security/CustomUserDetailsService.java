@@ -1,8 +1,13 @@
 package com.alishan.contactmanager.security;
 
-import com.alishan.contactmanager.repository.UserRepository;
-import org.springframework.security.core.userdetails.*;
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+
+import com.alishan.contactmanager.repository.UserRepository;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
@@ -16,13 +21,19 @@ public class CustomUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String email) {
 
-        var user = userRepository.findByEmail(email)
-                .orElseThrow(() ->
-                        new UsernameNotFoundException("Invalid credentials"));
+        try {
+            var user = userRepository.findByEmail(email)
+                    .or(() -> userRepository.findByEmailIgnoreCase(email))
+                    .orElseThrow(() ->
+                            new UsernameNotFoundException("Invalid credentials"));
 
-        return User.withUsername(user.getEmail())
-                .password(user.getPasswordHash())
-                .roles("USER")
-                .build();
+            return User.withUsername(user.getEmail())
+                    .password(user.getPasswordHash())
+                    .roles("USER")
+                    .build();
+
+        } catch (IncorrectResultSizeDataAccessException exception) {
+            throw new UsernameNotFoundException("Invalid credentials");
+        }
     }
 }
