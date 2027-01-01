@@ -111,7 +111,7 @@ GET `/api/contacts` accepts the following optional query parameters:
 
 Example: `GET /api/contacts?search=ali&page=0&size=20&sortBy=firstName&direction=asc`
 
-Search trims surrounding whitespace and matches substrings of first name, last name, full name, email or phone. Name and email matching is case-insensitive. The characters `%`, `_` and `!` are treated literally. Blank search lists owned contacts. Sorting uses database collation; non-ID sort fields use ascending ID as a tie-breaker. Invalid parameters or offsets above 2,147,483,647 return HTTP 400.
+Search trims surrounding whitespace and matches substrings of first name, last name, full name, email or phone. Name and email matching is case-insensitive. The characters `%`, `_` and `!` are treated literally. Blank search lists owned contacts. Sorting uses database collation; non-ID sort fields use ascending ID as a tie-breaker. Invalid parameters, page number 2,147,483,647, or offsets above 2,147,483,647 return HTTP 400.
 
 **Breaking response change:** The list endpoint now returns a page object instead of a bare JSON array, including when no query parameters are supplied.
 
@@ -394,16 +394,16 @@ Environment variables configured using `set` apply only to the current CMD sessi
 | Global exception handling | 8 |
 | Contact service unit tests | 19 |
 | Contact API integration tests | 16 |
-| Contact search integration tests | 22 |
+| Contact search integration tests | 24 |
 | Contact concurrency integration test | 1 |
 | Authentication integration tests | 25 |
 | Rate-limiter reliability tests | 7 |
 | User details service unit tests | 5 |
-| **Total** | **109** |
+| **Total** | **111** |
 
-Latest full regression result (December 24, 2026, before the final test-fixture adjustment):
+Latest full regression result (January 1, 2027):
 
-- Tests run: 109
+- Tests run: 111
 - Failures: 0
 - Errors: 0
 - Skipped: 0

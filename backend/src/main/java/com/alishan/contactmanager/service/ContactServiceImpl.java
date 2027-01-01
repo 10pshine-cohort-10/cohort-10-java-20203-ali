@@ -82,7 +82,7 @@ public class ContactServiceImpl implements ContactService {
                     "Page size must be between 1 and 100");
         }
 
-        if ((long) page * size > Integer.MAX_VALUE) {
+        if (page == Integer.MAX_VALUE || (long) page * size > Integer.MAX_VALUE) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Page offset is too large");

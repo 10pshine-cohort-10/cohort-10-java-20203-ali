@@ -484,4 +484,34 @@ void pagination_defaultSizeIsTwenty() throws Exception {
                         .param("search", "ali"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void pagination_maxIntegerPage_returns400() throws Exception {
+
+        mockMvc.perform(get("/api/contacts")
+                        .header(HttpHeaders.AUTHORIZATION, ownerToken)
+                        .param("page", "2147483647")
+                        .param("size", "1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void pagination_maxSafePage_returnsEmptyLastPage() throws Exception {
+
+        createContact(owner, "Ali", "Arshad", null, null);
+
+        mockMvc.perform(get("/api/contacts")
+                        .header(HttpHeaders.AUTHORIZATION, ownerToken)
+                        .param("page", "2147483646")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.page").value(2147483646))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(true));
+    }
 }
