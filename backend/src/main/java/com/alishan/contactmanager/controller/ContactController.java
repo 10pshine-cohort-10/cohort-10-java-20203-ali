@@ -2,6 +2,7 @@ package com.alishan.contactmanager.controller;
 
 import com.alishan.contactmanager.dto.ContactRequest;
 import com.alishan.contactmanager.dto.ContactResponse;
+import com.alishan.contactmanager.dto.ContactPageResponse;
 import com.alishan.contactmanager.exception.ResourceNotFoundException;
 import com.alishan.contactmanager.repository.UserRepository;
 import com.alishan.contactmanager.service.ContactService;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.security.Principal;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/contacts")
@@ -44,11 +44,22 @@ public class ContactController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ContactResponse>> getAllContacts(
+    public ResponseEntity<ContactPageResponse> getAllContacts(
+            @RequestParam(defaultValue = "") String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "firstName") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction,
             Principal principal) {
 
         return ResponseEntity.ok(
-                contactService.getAllContacts(getUserId(principal)));
+                contactService.searchContacts(
+                        getUserId(principal),
+                        search,
+                        page,
+                        size,
+                        sortBy,
+                        direction));
     }
 
     @GetMapping("/{id}")

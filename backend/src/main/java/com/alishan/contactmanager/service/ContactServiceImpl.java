@@ -1,12 +1,20 @@
 package com.alishan.contactmanager.service;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.alishan.contactmanager.dto.ContactRequest;
 import com.alishan.contactmanager.dto.ContactResponse;
+import com.alishan.contactmanager.dto.ContactPageResponse;
 import com.alishan.contactmanager.entity.Contact;
 import com.alishan.contactmanager.entity.ContactEmail;
 import com.alishan.contactmanager.entity.ContactPhone;
@@ -18,6 +26,12 @@ import com.alishan.contactmanager.repository.UserRepository;
 @Service
 @Transactional(readOnly = true)
 public class ContactServiceImpl implements ContactService {
+
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final int MAX_SEARCH_LENGTH = 100;
+
+    private static final Set<String> ALLOWED_SORT_FIELDS =
+            Set.of("id", "firstName", "lastName", "title");
 
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;
@@ -48,12 +62,98 @@ public class ContactServiceImpl implements ContactService {
     }
 
     @Override
-    public List<ContactResponse> getAllContacts(Long userId) {
+    public ContactPageResponse searchContacts(
+            Long userId,
+            String search,
+            int page,
+            int size,
+            String sortBy,
+            String direction) {
 
-        return contactRepository.findAllByUser_Id(userId)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        if (page < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page must not be negative");
+        }
+
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page size must be between 1 and 100");
+        }
+
+        if (page == Integer.MAX_VALUE || (long) page * size > Integer.MAX_VALUE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page offset is too large");
+        }
+
+        if (search != null && search.length() > MAX_SEARCH_LENGTH) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Search must not exceed 100 characters");
+        }
+
+        if (sortBy == null || !ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid sort field");
+        }
+
+        Sort.Direction sortDirection;
+
+        if ("asc".equalsIgnoreCase(direction)) {
+            sortDirection = Sort.Direction.ASC;
+        } else if ("desc".equalsIgnoreCase(direction)) {
+            sortDirection = Sort.Direction.DESC;
+        } else {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Sort direction must be asc or desc");
+        }
+
+        Sort sort = Sort.by(sortDirection, sortBy);
+
+        if (!"id".equals(sortBy)) {
+            sort = sort.and(Sort.by(Sort.Direction.ASC, "id"));
+        }
+
+        PageRequest pageable = PageRequest.of(page, size, sort);
+
+        String normalizedSearch = search == null
+                ? ""
+                : search.strip().toLowerCase(Locale.ROOT);
+
+        Page<Contact> result;
+
+        if (normalizedSearch.isEmpty()) {
+            result = contactRepository.findAllByUser_Id(
+                    userId, pageable);
+        } else {
+            String pattern = "%" + escapeSearch(normalizedSearch) + "%";
+
+            result = contactRepository.searchContacts(
+                    userId, pattern, pageable);
+        }
+
+        return new ContactPageResponse(
+                result.getContent().stream()
+                        .map(this::toResponse)
+                        .toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages(),
+                result.isFirst(),
+                result.isLast()
+        );
+    }
+
+    private String escapeSearch(String search) {
+        return search
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
     }
 
     @Override
@@ -73,6 +173,7 @@ public class ContactServiceImpl implements ContactService {
         applyRequest(contact, request);
 
         contactRepository.flush();
+
         return toResponse(contact);
     }
 
@@ -93,7 +194,8 @@ public class ContactServiceImpl implements ContactService {
                         new ResourceNotFoundException("Contact not found"));
     }
 
-    private Contact findOwnedContactForUpdate(Long userId, Long contactId) {
+    private Contact findOwnedContactForUpdate(
+            Long userId, Long contactId) {
 
         return contactRepository
                 .findForUpdateByIdAndUser_Id(contactId, userId)
@@ -105,8 +207,11 @@ public class ContactServiceImpl implements ContactService {
 
         contact.setFirstName(request.firstName().strip());
         contact.setLastName(request.lastName().strip());
+
         contact.setTitle(
-                request.title() == null ? null : request.title().strip()
+                request.title() == null
+                        ? null
+                        : request.title().strip()
         );
 
         List<ContactEmail> emails = request.emails()
